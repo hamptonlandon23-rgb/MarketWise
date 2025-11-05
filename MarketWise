@@ -1,0 +1,443 @@
+marketwise/
+├─ frontend/
+│  ├─ package.json
+│  ├─ postcss.config.cjs
+│  ├─ tailwind.config.cjs
+│  ├─ vite.config.js
+│  ├─ index.html
+│  └─ src/
+│     ├─ main.jsx
+│     ├─ App.jsx
+│     ├─ pages/SearchPage.jsx
+│     ├─ pages/ResultsPage.jsx
+│     ├─ components/ResultCard.jsx
+│     └─ index.css
+└─ backend/
+   ├─ package.json
+   └─ server.js
+
+```
+
+---
+
+> ⚠️ Note: This repository intentionally keeps the eBay (or other marketplaces) API integration optional. The backend includes commented instructions and a placeholder function `fetchEbayPrices` — swap the mock for real API calls once you have API keys.
+
+---
+
+###############################
+# FILE: frontend/package.json
+###############################
+{
+  "name": "marketwise-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-router-dom": "^6.14.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.0.0",
+    "autoprefixer": "^10.4.14",
+    "postcss": "^8.4.24",
+    "tailwindcss": "^4.2.1",
+    "vite": "^5.0.0"
+  }
+}
+
+###############################
+# FILE: frontend/postcss.config.cjs
+###############################
+module.exports = {
+  plugins: {
+    tailwindcss: {},
+    autoprefixer: {}
+  }
+}
+
+###############################
+# FILE: frontend/tailwind.config.cjs
+###############################
+module.exports = {
+  content: ['./index.html', './src/**/*.{js,jsx}'],
+  theme: {
+    extend: {}
+  },
+  plugins: []
+}
+
+###############################
+# FILE: frontend/vite.config.js
+###############################
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+export default defineConfig({
+  plugins: [react()],
+  server: { port: 5173 }
+})
+
+###############################
+# FILE: frontend/index.html
+###############################
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MarketWise</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
+
+###############################
+# FILE: frontend/src/index.css
+###############################
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body, #root { height: 100%; }
+body { @apply bg-gray-50 text-gray-900; }
+
+###############################
+# FILE: frontend/src/main.jsx
+###############################
+import React from 'react'
+import { createRoot } from 'react-dom/client'
+import { BrowserRouter } from 'react-router-dom'
+import App from './App'
+import './index.css'
+
+createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
+  </React.StrictMode>
+)
+
+###############################
+# FILE: frontend/src/App.jsx
+###############################
+import React from 'react'
+import { Routes, Route } from 'react-router-dom'
+import SearchPage from './pages/SearchPage'
+import ResultsPage from './pages/ResultsPage'
+
+export default function App(){
+  return (
+    <div className="min-h-screen flex items-center justify-center p-6">
+      <div className="w-full max-w-3xl bg-white rounded-2xl shadow p-6">
+        <Routes>
+          <Route path="/" element={<SearchPage/>} />
+          <Route path="/results" element={<ResultsPage/>} />
+        </Routes>
+      </div>
+    </div>
+  )
+}
+
+###############################
+# FILE: frontend/src/pages/SearchPage.jsx
+###############################
+import React, { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+
+export default function SearchPage(){
+  const [product, setProduct] = useState('')
+  const [fbPrice, setFbPrice] = useState('')
+  const [loading, setLoading] = useState(false)
+  const navigate = useNavigate()
+
+  async function handleCompare(e){
+    e.preventDefault()
+    if(!product) return alert('Enter a product name or paste a listing URL')
+    setLoading(true)
+
+    // Call backend to compute comparison
+    try{
+      const resp = await fetch('http://localhost:4000/api/compare', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productName: product, fbPrice: fbPrice ? Number(fbPrice) : null })
+      })
+      const data = await resp.json()
+      setLoading(false)
+      // pass data to results page via navigation state
+      navigate('/results', { state: { query: product, fbPrice, result: data } })
+    }catch(err){
+      setLoading(false)
+      console.error(err)
+      alert('There was an error contacting the server. Make sure the backend is running on port 4000.')
+    }
+  }
+
+  return (
+    <form onSubmit={handleCompare} className="space-y-4">
+      <h1 className="text-2xl font-bold text-center">MarketWise</h1>
+      <p className="text-sm text-center text-gray-600">Paste a Facebook Marketplace link or type a product name to see if it's a good deal.</p>
+
+      <div>
+        <label className="block text-sm font-medium mb-1">Product name or Marketplace link</label>
+        <input
+          value={product}
+          onChange={(e)=>setProduct(e.target.value)}
+          className="w-full border rounded px-3 py-2"
+          placeholder="e.g. iPhone 13 128GB or https://www.facebook.com/marketplace/item/123" />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium mb-1">Facebook listing price (optional)</label>
+        <input
+          value={fbPrice}
+          onChange={(e)=>setFbPrice(e.target.value)}
+          className="w-full border rounded px-3 py-2"
+          placeholder="e.g. 380" />
+      </div>
+
+      <div className="flex justify-center">
+        <button type="submit" className="px-6 py-2 rounded bg-blue-600 text-white font-medium hover:bg-blue-700" disabled={loading}>
+          {loading ? 'Comparing...' : 'Compare Prices'}
+        </button>
+      </div>
+
+      <p className="text-xs text-gray-500 text-center">Note: The app compares market prices from sample sources. Replace mock data with real APIs in the backend for production.</p>
+    </form>
+  )
+}
+
+###############################
+# FILE: frontend/src/pages/ResultsPage.jsx
+###############################
+import React from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import ResultCard from '../components/ResultCard'
+
+export default function ResultsPage(){
+  const { state } = useLocation()
+  const navigate = useNavigate()
+  if(!state || !state.result) {
+    return (
+      <div className="text-center py-12">
+        <p>No result found. Please go back and run a comparison.</p>
+        <button className="mt-4 px-4 py-2 bg-blue-600 text-white rounded" onClick={()=>navigate('/')}>Back to Search</button>
+      </div>
+    )
+  }
+
+  const { query, fbPrice } = state
+  const { avgPrice, dealPercent, classification, sampleListings } = state.result
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <h2 className="text-xl font-semibold">Results for: <span className="font-medium">{query}</span></h2>
+          {fbPrice && <p className="text-sm text-gray-600">Your listing price: ${fbPrice}</p>}
+        </div>
+        <button className="px-3 py-1 text-sm bg-gray-100 rounded" onClick={()=>navigate('/')}>New search</button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="p-4 border rounded">
+          <h3 className="text-sm font-medium text-gray-600">Market Average</h3>
+          <p className="text-2xl font-bold mt-2">${avgPrice.toFixed(2)}</p>
+
+          <h3 className="text-sm font-medium text-gray-600 mt-4">Deal Score</h3>
+          <p className="mt-2 text-lg">{classification} — {dealPercent >= 0 ? dealPercent.toFixed(1) : dealPercent.toFixed(1)}%</p>
+
+          <p className="text-xs text-gray-500 mt-3">Interpretation: Positive % means the Facebook price is *below* market average (a discount). Negative % means it's above market average (overpriced).</p>
+        </div>
+
+        <div className="p-4 border rounded">
+          <h3 className="font-medium text-gray-600">Sample Listings</h3>
+          <div className="mt-3 space-y-2">
+            {sampleListings.map((s, i)=> (
+              <ResultCard key={i} listing={s} />
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+###############################
+# FILE: frontend/src/components/ResultCard.jsx
+###############################
+import React from 'react'
+
+export default function ResultCard({ listing }){
+  return (
+    <div className="p-3 border rounded bg-gray-50">
+      <div className="flex items-start gap-3">
+        <div className="flex-1">
+          <div className="font-medium">{listing.title}</div>
+          <div className="text-sm text-gray-600">${listing.price} • {listing.condition || 'n/a'}</div>
+          <div className="text-xs text-gray-500">{listing.source}</div>
+        </div>
+        <div className="text-right font-semibold">${listing.price}</div>
+      </div>
+    </div>
+  )
+}
+
+###############################
+# FILE: backend/package.json
+###############################
+{
+  "name": "marketwise-backend",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "axios": "^1.4.0",
+    "cors": "^2.8.5",
+    "express": "^4.18.2"
+  }
+}
+
+###############################
+# FILE: backend/server.js
+###############################
+/*
+  Simple Express server exposing POST /api/compare
+  Input JSON: { productName: string, fbPrice: number | null }
+  Response JSON: { avgPrice: number, dealPercent: number, classification: string, sampleListings: Array }
+
+  Instructions to swap to real data:
+  - Replace the function fetchEbayPrices()'s mock with a real eBay API call.
+  - You can use axios to call eBay Finding API with your AppID.
+*/
+
+const express = require('express')
+const cors = require('cors')
+const axios = require('axios')
+
+const app = express()
+app.use(cors())
+app.use(express.json())
+
+const PORT = process.env.PORT || 4000
+
+// Helper: compute average from numeric array
+function average(arr){
+  if(!arr || arr.length === 0) return null
+  const sum = arr.reduce((s,v)=> s + v, 0)
+  return sum / arr.length
+}
+
+// Mock fetcher - replace with real API calls later
+async function fetchEbayPrices(productName){
+  // Example mock prices - in production, call eBay or other marketplace APIs
+  // Keep the results array of objects: { title, price, condition, source }
+  const mock = [
+    { title: `${productName} - Seller A`, price: 420, condition: 'Used', source: 'eBay' },
+    { title: `${productName} - Seller B`, price: 400, condition: 'Used', source: 'eBay' },
+    { title: `${productName} - Seller C`, price: 410, condition: 'Used', source: 'eBay' }
+  ]
+  return mock
+}
+
+// Optional: example of how you'd call eBay (pseudo)
+async function fetchEbayPricesFromApi(productName){
+  // PSEUDO-CODE: replace with a real call using your eBay App ID / OAuth
+  // const EBAY_APP_ID = process.env.EBAY_APP_ID
+  // const url = `https://svcs.ebay.com/services/search/FindingService/v1?OPERATION-NAME=findItemsByKeywords&keywords=${encodeURIComponent(productName)}&paginationInput.entriesPerPage=10&outputSelector=SellerInfo&sortOrder=BestMatch&SECURITY-APPNAME=${EBAY_APP_ID}`
+  // const resp = await axios.get(url)
+  // parse resp.data to extract prices
+  // return parsed array similar to the mock above
+  return fetchEbayPrices(productName) // fallback to mock for now
+}
+
+app.post('/api/compare', async (req, res) => {
+  try{
+    const { productName, fbPrice } = req.body
+    if(!productName) return res.status(400).json({ error: 'productName is required' })
+
+    // 1) fetch sample listings (eBay for now)
+    const listings = await fetchEbayPricesFromApi(productName)
+    const numericPrices = listings.map(l=> Number(l.price)).filter(p=> !isNaN(p))
+
+    // 2) compute average
+    const avg = average(numericPrices)
+
+    // 3) compute deal percent using formula: ((avg - fbPrice) / avg) * 100
+    // If fbPrice not provided, compute difference between min and avg and return neutral
+    let dealPercent = 0
+    if(fbPrice != null && avg != null){
+      dealPercent = ((avg - Number(fbPrice)) / avg) * 100
+    } else {
+      // If no fbPrice, return 0 and let frontend request user to input price
+      dealPercent = 0
+    }
+
+    // 4) classification
+    let classification = 'Unknown'
+    if(fbPrice == null) classification = 'No Facebook price provided'
+    else if(dealPercent >= 15) classification = 'Great deal'
+    else if(dealPercent >= 0) classification = 'Fair deal'
+    else classification = 'Overpriced'
+
+    return res.json({ avgPrice: avg || 0, dealPercent, classification, sampleListings: listings })
+  }catch(err){
+    console.error(err)
+    return res.status(500).json({ error: 'Server error' })
+  }
+})
+
+app.listen(PORT, ()=> console.log(`MarketWise backend running on http://localhost:${PORT}`))
+
+###############################
+# README / RUN INSTRUCTIONS
+###############################
+
+1) Create the folder structure shown above and paste each file's contents into the appropriate file.
+
+2) Install and run the backend:
+
+```
+cd marketwise/backend
+npm install
+node server.js
+```
+
+This starts the backend on port 4000.
+
+3) Install and run the frontend:
+
+```
+cd marketwise/frontend
+npm install
+npm run dev
+```
+
+Your frontend will run on Vite's default (http://localhost:5173) and will call the backend at http://localhost:4000.
+
+4) Replace mock data with real marketplace APIs (optional):
+   - Get eBay developer keys at https://developer.ebay.com/
+   - Replace `fetchEbayPrices` / `fetchEbayPricesFromApi` in `backend/server.js` with calls to eBay's Finding API or Browse API. Parse prices into the same object structure used in the mock.
+
+5) Deploying to production:
+   - Host the backend on Render, Fly, or Heroku; set `PORT` with the provider's environment variables.
+   - Build the frontend (`npm run build`) and serve as static files or host on Vercel.
+
+---
+
+If you want, I can now:
+- Hook up the **real eBay API** code inside `server.js` for you (you'll still need to paste your keys), OR
+- Provide a ready-to-import GitHub repo / zip file (I can prepare the files here so you can copy them), OR
+- Add authentication, a database to save searches, and a simple admin dashboard.
+
+Tell me which next step you want and I’ll continue.
